@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>호주 여행 영어 도우미</title>
 <style>
@@ -205,14 +206,51 @@ function pickVoice(){
          voices.find(v=>v.lang.startsWith('en-US')) ||
          voices.find(v=>v.lang.startsWith('en'));
 }
-function speak(text, rate=0.95){
-  if (!('speechSynthesis' in window)){ alert('이 브라우저는 음성 출력을 지원하지 않아요. 크롬 또는 사파리를 사용해 주세요.'); return; }
+// 호주 영어 원어민 음성(구글 호주 서버) 우선 사용, 실패하면 기기 내장 음성으로 대체
+const player = new Audio();
+player.preload = 'auto';
+let playToken = 0;
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
+function unlockAudio(){ try{ player.src = SILENT; player.play().catch(()=>{}); }catch(e){} }
+function ttsUrl(t){ return 'https://translate.google.com.au/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q='+encodeURIComponent(t); }
+function chunks(text){
+  const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+  const out=[]; let cur='';
+  for (const p of parts){ if ((cur+p).length>180 && cur){ out.push(cur.trim()); cur=p; } else cur+=p; }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function playOne(url, rate){
+  return new Promise((resolve,reject)=>{
+    player.onended = resolve;
+    player.onerror = () => reject(new Error('audio'));
+    player.src = url;
+    player.playbackRate = rate; player.defaultPlaybackRate = rate;
+    try { player.preservesPitch = true; player.webkitPreservesPitch = true; } catch(e){}
+    player.play().catch(reject);
+  });
+}
+function speakFallback(text, rate){
+  if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   const v = pickVoice();
   if (v){ u.voice = v; u.lang = v.lang; } else u.lang = 'en-AU';
-  u.rate = rate;
-  speechSynthesis.speak(u);
+  u.rate = rate; speechSynthesis.speak(u);
+}
+async function speak(text, slow=false){
+  const my = ++playToken;
+  try { player.pause(); } catch(e){}
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const rate = slow ? 0.7 : 1.0;
+  try {
+    for (const c of chunks(text)){
+      if (my!==playToken) return;
+      await playOne(ttsUrl(c), rate);
+    }
+  } catch(e){
+    if (my===playToken) speakFallback(text, slow?0.6:0.95);
+  }
 }
 
 // ---------- 번역 ----------
@@ -331,6 +369,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec=null, listening=false;
 $('micBtn').onclick = () => {
   if (!SR){ alert('이 브라우저는 음성 입력을 지원하지 않아요. 키보드의 마이크 버튼을 쓰거나 글자로 입력해 주세요.'); return; }
+  unlockAudio();
   if (listening){ rec.stop(); return; }
   rec = new SR(); rec.lang='ko-KR'; rec.interimResults=false; rec.maxAlternatives=1;
   rec.onstart=()=>{listening=true;$('micBtn').classList.add('on');$('micBtn').textContent='듣는 중...';};
@@ -341,10 +380,12 @@ $('micBtn').onclick = () => {
 };
 
 // ---------- 버튼 ----------
-$('goBtn').onclick = doTranslate;
+$('goBtn').onclick = () => { unlockAudio(); doTranslate(); };
+document.addEventListener('touchstart', unlockAudio, {once:true, capture:true});
+document.addEventListener('click', unlockAudio, {once:true, capture:true});
 $('ko').addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); doTranslate(); }});
-$('playBtn').onclick = () => current && speak(current.en, 0.95);
-$('slowBtn').onclick = () => current && speak(current.en, 0.6);
+$('playBtn').onclick = () => current && speak(current.en, false);
+$('slowBtn').onclick = () => current && speak(current.en, true);
 $('favBtn').onclick = () => current && toggleFav(current);
 $('copyBtn').onclick = () => { if(current){ navigator.clipboard && navigator.clipboard.writeText(current.en); $('copyBtn').textContent='복사됨'; setTimeout(()=>$('copyBtn').textContent='복사',1200);} };
 $('showBtn').onclick = () => { if(current){ $('bigText').textContent=current.en; $('big').style.display='flex'; } };
