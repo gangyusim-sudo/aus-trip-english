@@ -402,6 +402,10 @@ $('micBtn').onclick = () => {
 
 // ---------- 상대방 영어 듣기 → 한국어 ----------
 let lrec=null, lListening=false;
+function fixKo(s){
+  return s.replace(/회전 ?목마/g,'수하물 수취대(컨베이어)').replace(/귀하의 /g,'').replace(/귀하께서?는?/g,'당신은').replace(/귀하/g,'당신')
+          .replace(/수하물 청구/g,'수하물 찾는 곳').replace(/컨베이어 벨트/g,'수하물 컨베이어');
+}
 const QUICK = {
   q1:'Could you please speak more slowly? My English is not good.',
   q2:'Sorry, could you say that again, please?',
@@ -423,7 +427,7 @@ $('listenBtn').onclick = () => {
     const t=finalText;
     if (!t){ $('heardEn').textContent=''; $('heardKo').textContent='잘 안 들렸어요. 다시 눌러서 상대방 말에 폰을 가까이 대 주세요.'; return; }
     $('heardKo').textContent='번역 중...';
-    try { $('heardKo').textContent = await translateOnline(t,'en','ko'); }
+    try { $('heardKo').textContent = fixKo(await translateOnline(t,'en','ko')); }
     catch(e){ $('heardKo').textContent='번역하지 못했어요. 인터넷 연결을 확인해 주세요.'; } };
   lrec.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed') alert('마이크 사용을 허용해 주세요. (주소창 옆 설정에서 마이크 허용)'); };
   lrec.onresult=e=>{ let s=''; for(let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript; $('heardEn').textContent=s; finalText=s; };
