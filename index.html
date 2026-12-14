@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>호주 여행 영어 도우미</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;background:#eef4fb;color:#1b2a3a}
+header{background:linear-gradient(135deg,#0b6fb8,#14a37f);color:#fff;padding:16px 16px 14px;text-align:center}
+header h1{margin:0;font-size:21px}
+header p{margin:4px 0 0;font-size:13px;opacity:.9}
+main{max-width:640px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:14px}
+textarea{width:100%;font-size:20px;padding:12px;border:2px solid #c9d8e8;border-radius:12px;resize:none;font-family:inherit;min-height:84px}
+textarea:focus{outline:none;border-color:#0b6fb8}
+.row{display:flex;gap:8px;margin-top:10px}
+button{font-family:inherit;border:none;border-radius:12px;font-size:18px;padding:14px;cursor:pointer;font-weight:bold}
+button:active{transform:scale(.97)}
+.go{flex:1;background:#0b6fb8;color:#fff}
+.mic{background:#e8505b;color:#fff;width:84px}
+.mic.on{background:#b0121f;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+#result{display:none;border:3px solid #14a37f}
+#en{font-size:28px;font-weight:bold;line-height:1.35;color:#0b3d62;word-break:break-word}
+#note{font-size:13px;color:#888;margin-top:6px}
+.sp{flex:1;background:#14a37f;color:#fff}
+.sp2{flex:1;background:#6c8cae;color:#fff}
+.sm{background:#e3edf7;color:#0b3d62;font-size:15px;padding:10px 12px;flex:1}
+h2{font-size:16px;margin:0 0 10px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.tab{flex:none;background:#e3edf7;color:#0b3d62;font-size:15px;padding:9px 13px;border-radius:20px}
+.tab.act{background:#0b6fb8;color:#fff}
+.ph{display:flex;align-items:center;gap:8px;padding:11px 4px;border-bottom:1px solid #e6edf5;cursor:pointer}
+.ph:last-child{border:none}
+.ph .k{flex:1;font-size:16px}
+.ph .e{display:block;font-size:13px;color:#5a7690;margin-top:2px}
+.ph .play{font-size:22px}
+.star{background:none;font-size:24px;padding:4px 8px;color:#e0a800}
+#big{display:none;position:fixed;inset:0;background:#0b3d62;color:#fff;z-index:9;padding:20px;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+#big div{font-size:min(11vw,64px);font-weight:bold;line-height:1.3}
+#big small{margin-top:30px;opacity:.7;font-size:15px}
+.empty{color:#999;font-size:14px;text-align:center;padding:8px}
+</style>
+</head>
+<body>
+<header>
+<h1>🇦🇺 호주 여행 영어 도우미</h1>
+<p>한국어로 쓰거나 말하면 → 영어로 바꿔서 읽어줘요</p>
+</header>
+<main>
+
+<div class="card">
+<textarea id="ko" placeholder="여기에 한국어로 입력하세요&#10;예) 짐을 어디서 찾을 수 있죠?"></textarea>
+<div class="row">
+<button class="mic" id="micBtn">🎤 말하기</button>
+<button class="go" id="goBtn">영어로 바꾸기</button>
+</div>
+</div>
+
+<div class="card" id="result">
+<div id="en"></div>
+<div id="note"></div>
+<div class="row">
+<button class="sp" id="playBtn">🔊 듣기</button>
+<button class="sp2" id="slowBtn">🐢 천천히</button>
+</div>
+<div class="row">
+<button class="sm" id="showBtn">📱 직원에게 보여주기</button>
+<button class="sm" id="favBtn">⭐ 저장</button>
+<button class="sm" id="copyBtn">복사</button>
+</div>
+</div>
+
+<div class="card">
+<h2>자주 쓰는 상황 (눌러서 바로 듣기)</h2>
+<div class="tabs" id="tabs"></div>
+<div id="list"></div>
+</div>
+
+<div class="card">
+<h2>⭐ 내가 저장한 문장</h2>
+<div id="favs"></div>
+</div>
+
+<div class="card">
+<h2>🕘 최근 번역</h2>
+<div id="hist"></div>
+<div class="row"><button class="sm" id="clearHist">기록 지우기</button></div>
+</div>
+
+</main>
+
+<div id="big"><div id="bigText"></div><small>화면을 누르면 닫혀요</small></div>
+
+<script>
+// ---------- 자주 쓰는 표현 (인터넷 없이도 사용 가능) ----------
+const PRESETS = {
+"공항":[
+["짐을 어디서 찾을 수 있죠?","Where can I find my luggage?"],
+["수하물 찾는 곳이 어디예요?","Where is the baggage claim?"],
+["제 짐이 나오지 않았어요.","My luggage hasn't arrived."],
+["제 가방이 파손됐어요.","My bag is damaged."],
+["분실물 신고는 어디서 하나요?","Where can I report lost luggage?"],
+["환승 게이트가 어디예요?","Where is the transfer gate?"],
+["이 비행기 탑승구가 어디예요?","Where is the boarding gate for this flight?"],
+["화장실이 어디예요?","Where is the toilet?"],
+["유심(SIM) 카드를 사고 싶어요.","I would like to buy a SIM card."],
+["환전소가 어디예요?","Where can I exchange money?"],
+["택시 타는 곳이 어디예요?","Where is the taxi stand?"],
+["시내로 가는 기차는 어디서 타요?","Where can I catch the train to the city?"]],
+"입국심사":[
+["여행 목적으로 왔어요.","I'm here for a holiday."],
+["일주일 머물 예정이에요.","I'm staying for one week."],
+["호텔에서 묵을 거예요.","I'm staying at a hotel."],
+["신고할 물품이 없어요.","I have nothing to declare."],
+["음식물(과일, 고기)은 가지고 있지 않아요.","I don't have any food, fruit or meat."],
+["영어를 못해요. 한국어 통역이 가능한가요?","I don't speak English. Is there a Korean interpreter?"],
+["돌아가는 항공권이 있어요.","I have a return ticket."]],
+"교통":[
+["이 버스는 시내로 가나요?","Does this bus go to the city centre?"],
+["이 기차는 ○○에 가나요?","Does this train go to the destination I need?"],
+["이 주소로 가주세요.","Please take me to this address."],
+["여기서 세워주세요.","Please stop here."],
+["얼마나 걸려요?","How long does it take?"],
+["요금이 얼마예요?","How much is the fare?"],
+["오팔 카드(교통카드)는 어디서 사요?","Where can I buy an Opal card?"],
+["다음 정류장은 어디예요?","What is the next stop?"],
+["내릴 때 알려주실 수 있나요?","Could you tell me when to get off?"],
+["영수증 주세요.","Can I have a receipt, please?"]],
+"숙소":[
+["체크인하고 싶어요.","I would like to check in."],
+["예약했어요. 이름은 ○○예요.","I have a booking under my name."],
+["체크아웃은 몇 시예요?","What time is check-out?"],
+["와이파이 비밀번호가 뭐예요?","What is the Wi-Fi password?"],
+["방이 너무 추워요 / 더워요.","The room is too cold / too hot."],
+["에어컨이 작동하지 않아요.","The air conditioner is not working."],
+["수건을 더 주세요.","Could I have more towels, please?"],
+["방 열쇠를 잃어버렸어요.","I have lost my room key."],
+["짐을 맡길 수 있나요?","Can I leave my luggage here?"],
+["택시를 불러주세요.","Could you call a taxi for me, please?"],
+["뜨거운 물이 안 나와요.","There is no hot water."]],
+"식당":[
+["두 명이에요. 자리 있나요?","Table for two, please. Do you have a table?"],
+["메뉴판 주세요.","Can I see the menu, please?"],
+["추천 메뉴가 뭐예요?","What do you recommend?"],
+["이걸로 주세요.","I'll have this one, please."],
+["물 한 잔 주세요.","Can I have a glass of water, please?"],
+["계산서 주세요.","Can I have the bill, please?"],
+["포장해 주세요.","Can I get this to take away?"],
+["저는 땅콩 알레르기가 있어요.","I have a peanut allergy."],
+["너무 맵지 않게 해주세요.","Not too spicy, please."],
+["이건 제가 주문한 게 아니에요.","This is not what I ordered."],
+["카드로 계산할 수 있나요?","Can I pay by card?"],
+["채식 메뉴가 있나요?","Do you have vegetarian options?"]],
+"쇼핑":[
+["이거 얼마예요?","How much is this?"],
+["좀 깎아줄 수 있나요?","Can you give me a discount?"],
+["입어봐도 되나요?","Can I try this on?"],
+["더 큰 / 작은 사이즈 있나요?","Do you have a bigger / smaller size?"],
+["이걸로 할게요.","I'll take this one."],
+["택스 리펀(세금 환급)이 되나요?","Can I get a tax refund?"],
+["환불하고 싶어요.","I would like a refund."],
+["봉투 필요 없어요.","I don't need a bag, thank you."],
+["그냥 구경하는 거예요.","I'm just looking, thank you."]],
+"길찾기":[
+["길을 잃었어요. 도와주실 수 있나요?","I'm lost. Could you help me, please?"],
+["여기가 어디예요?","Where am I now?"],
+["이 장소는 어떻게 가요?","How do I get to this place?"],
+["여기서 먼가요?","Is it far from here?"],
+["걸어서 갈 수 있나요?","Can I walk there?"],
+["지도에서 보여주실 수 있나요?","Could you show me on the map?"],
+["가장 가까운 지하철역이 어디예요?","Where is the nearest train station?"],
+["천천히 말씀해 주세요.","Could you speak slowly, please?"],
+["다시 한번 말씀해 주세요.","Could you say that again, please?"],
+["사진 한 장 찍어주실 수 있나요?","Could you take a photo of me, please?"]],
+"긴급":[
+["도와주세요!","Help me, please!"],
+["구급차를 불러주세요!","Please call an ambulance!"],
+["경찰을 불러주세요!","Please call the police!"],
+["지갑을 도둑맞았어요.","My wallet has been stolen."],
+["여권을 잃어버렸어요.","I have lost my passport."],
+["몸이 아파요. 병원에 가야 해요.","I feel sick. I need to see a doctor."],
+["머리가 아파요.","I have a headache."],
+["배가 아파요.","I have a stomach ache."],
+["약국이 어디예요?","Where is the pharmacy?"],
+["한국 대사관에 연락하고 싶어요.","I would like to contact the Korean embassy."],
+["저는 알레르기가 있어요.","I have an allergy."],
+["호주 응급전화번호는 000이에요.","In Australia, the emergency number is triple zero, 000."]]
+};
+
+// ---------- 저장소 ----------
+const $ = id => document.getElementById(id);
+const load = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch(e){ return []; } };
+const save = (k,v) => localStorage.setItem(k, JSON.stringify(v));
+let current = null; // {ko,en}
+
+// ---------- 음성 출력 ----------
+let voices = [];
+function loadVoices(){ voices = speechSynthesis.getVoices(); }
+if ('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function pickVoice(){
+  return voices.find(v=>v.lang.replace('_','-')==='en-AU') ||
+         voices.find(v=>v.lang.startsWith('en-GB')) ||
+         voices.find(v=>v.lang.startsWith('en-US')) ||
+         voices.find(v=>v.lang.startsWith('en'));
+}
+function speak(text, rate=0.95){
+  if (!('speechSynthesis' in window)){ alert('이 브라우저는 음성 출력을 지원하지 않아요. 크롬 또는 사파리를 사용해 주세요.'); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickVoice();
+  if (v){ u.voice = v; u.lang = v.lang; } else u.lang = 'en-AU';
+  u.rate = rate;
+  speechSynthesis.speak(u);
+}
+
+// ---------- 번역 ----------
+function norm(s){ return s.replace(/[\s.?!,~]/g,'').toLowerCase(); }
+function findPreset(q){
+  const n = norm(q);
+  for (const cat in PRESETS) for (const p of PRESETS[cat]) if (norm(p[0])===n) return p[1];
+  return null;
+}
+async function withTimeout(url, ms=8000){
+  const c = new AbortController(); const t = setTimeout(()=>c.abort(), ms);
+  try { const r = await fetch(url,{signal:c.signal}); if(!r.ok) throw new Error('http'); return await r.json(); }
+  finally{ clearTimeout(t); }
+}
+async function translateOnline(q){
+  try {
+    const d = await withTimeout('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ko&tl=en&dt=t&q='+encodeURIComponent(q));
+    const t = d[0].map(x=>x[0]).join('').trim();
+    if (t) return t;
+  } catch(e){}
+  const d = await withTimeout('https://api.mymemory.translated.net/get?langpair=ko|en&q='+encodeURIComponent(q));
+  const t = (d.responseData && d.responseData.translatedText || '').trim();
+  if (!t || /MYMEMORY|INVALID/i.test(t)) throw new Error('fail');
+  return t;
+}
+function similarPreset(q){
+  // 오프라인일 때: 글자가 가장 많이 겹치는 준비된 문장 찾기
+  const n = norm(q); if (n.length<2) return null;
+  let best=null, score=0;
+  for (const cat in PRESETS) for (const p of PRESETS[cat]){
+    const m = norm(p[0]); let s=0;
+    for (let i=0;i<n.length-1;i++) if (m.includes(n.substr(i,2))) s++;
+    if (s>score){score=s;best=p;}
+  }
+  return score>=2 ? best : null;
+}
+
+async function doTranslate(){
+  const q = $('ko').value.trim();
+  if (!q){ $('ko').focus(); return; }
+  $('goBtn').disabled = true; $('goBtn').textContent = '번역 중...';
+  let en = findPreset(q), note = '';
+  if (!en){
+    try { en = await translateOnline(q); }
+    catch(e){
+      const s = similarPreset(q);
+      if (s){ en = s[1]; note = '인터넷 연결이 약해서 비슷한 준비된 문장을 보여드려요: "'+s[0]+'"'; }
+      else { en = ''; note = '번역하지 못했어요. 인터넷 연결을 확인하거나 아래 "자주 쓰는 상황"을 이용해 주세요.'; }
+    }
+  }
+  $('goBtn').disabled = false; $('goBtn').textContent = '영어로 바꾸기';
+  show(q, en, note);
+  if (en){ speak(en); addHist(q,en); }
+}
+function show(ko,en,note=''){
+  current = en ? {ko,en} : null;
+  $('result').style.display = 'block';
+  $('en').textContent = en || '😢';
+  $('note').textContent = note;
+  $('result').scrollIntoView({behavior:'smooth',block:'nearest'});
+  refreshFavBtn();
+}
+
+// ---------- 기록 / 즐겨찾기 ----------
+function addHist(ko,en){
+  let h = load('hist').filter(x=>x.en!==en);
+  h.unshift({ko,en}); save('hist', h.slice(0,20)); renderHist();
+}
+function isFav(en){ return load('favs').some(x=>x.en===en); }
+function toggleFav(item){
+  let f = load('favs');
+  if (f.some(x=>x.en===item.en)) f = f.filter(x=>x.en!==item.en); else f.unshift(item);
+  save('favs', f); renderFavs(); refreshFavBtn(); renderHist();
+}
+function refreshFavBtn(){ $('favBtn').textContent = current && isFav(current.en) ? '★ 저장됨' : '⭐ 저장'; }
+function rowHtml(item, withStar){
+  const d = document.createElement('div'); d.className='ph';
+  const k = document.createElement('div'); k.className='k';
+  k.innerHTML = '<span></span><span class="e"></span>';
+  k.children[0].textContent = item.ko; k.children[1].textContent = item.en;
+  const play = document.createElement('span'); play.className='play'; play.textContent='🔊';
+  d.append(k, play);
+  d.onclick = () => { show(item.ko,item.en); speak(item.en); };
+  if (withStar){
+    const s = document.createElement('button'); s.className='star';
+    s.textContent = isFav(item.en)?'★':'☆';
+    s.onclick = e => { e.stopPropagation(); toggleFav(item); };
+    d.append(s);
+  }
+  return d;
+}
+function renderList(items, el, withStar, emptyMsg){
+  el.innerHTML='';
+  if (!items.length){ el.innerHTML='<div class="empty">'+emptyMsg+'</div>'; return; }
+  items.forEach(it=>el.append(rowHtml(it,withStar)));
+}
+function renderHist(){ renderList(load('hist'), $('hist'), true, '아직 번역 기록이 없어요'); }
+function renderFavs(){ renderList(load('favs'), $('favs'), true, '별(☆)을 누르면 여기에 저장돼요'); }
+
+// ---------- 상황 탭 ----------
+let curTab = Object.keys(PRESETS)[0];
+function renderTabs(){
+  $('tabs').innerHTML='';
+  Object.keys(PRESETS).forEach(c=>{
+    const b=document.createElement('button'); b.className='tab'+(c===curTab?' act':''); b.textContent=c;
+    b.onclick=()=>{curTab=c;renderTabs();renderPresets();};
+    $('tabs').append(b);
+  });
+}
+function renderPresets(){
+  renderList(PRESETS[curTab].map(p=>({ko:p[0],en:p[1]})), $('list'), true, '');
+}
+
+// ---------- 음성 입력 (한국어) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec=null, listening=false;
+$('micBtn').onclick = () => {
+  if (!SR){ alert('이 브라우저는 음성 입력을 지원하지 않아요. 키보드의 마이크 버튼을 쓰거나 글자로 입력해 주세요.'); return; }
+  if (listening){ rec.stop(); return; }
+  rec = new SR(); rec.lang='ko-KR'; rec.interimResults=false; rec.maxAlternatives=1;
+  rec.onstart=()=>{listening=true;$('micBtn').classList.add('on');$('micBtn').textContent='듣는 중...';};
+  rec.onend=()=>{listening=false;$('micBtn').classList.remove('on');$('micBtn').textContent='🎤 말하기';};
+  rec.onerror=()=>{};
+  rec.onresult=e=>{ $('ko').value = e.results[0][0].transcript; doTranslate(); };
+  rec.start();
+};
+
+// ---------- 버튼 ----------
+$('goBtn').onclick = doTranslate;
+$('ko').addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); doTranslate(); }});
+$('playBtn').onclick = () => current && speak(current.en, 0.95);
+$('slowBtn').onclick = () => current && speak(current.en, 0.6);
+$('favBtn').onclick = () => current && toggleFav(current);
+$('copyBtn').onclick = () => { if(current){ navigator.clipboard && navigator.clipboard.writeText(current.en); $('copyBtn').textContent='복사됨'; setTimeout(()=>$('copyBtn').textContent='복사',1200);} };
+$('showBtn').onclick = () => { if(current){ $('bigText').textContent=current.en; $('big').style.display='flex'; } };
+$('big').onclick = () => $('big').style.display='none';
+$('clearHist').onclick = () => { save('hist',[]); renderHist(); };
+
+renderTabs(); renderPresets(); renderFavs(); renderHist();
+</script>
+</body>
+</html>
