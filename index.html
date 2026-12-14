@@ -73,6 +73,26 @@ h2{font-size:16px;margin:0 0 10px}
 </div>
 </div>
 
+
+<div class="card" id="listenCard" style="border:3px solid #e8a317">
+<h2>👂 상대방 영어 듣고 한국어로 알려주기</h2>
+<button class="go" id="listenBtn" style="width:100%;background:#e8a317;font-size:20px;padding:18px">🎧 상대방 말 듣기 (누르고 상대에게 폰을 가까이)</button>
+<div id="lis" style="display:none;margin-top:12px">
+<div style="font-size:13px;color:#888">들린 영어</div>
+<div id="heardEn" style="font-size:19px;color:#333;margin-bottom:10px;word-break:break-word"></div>
+<div style="font-size:13px;color:#888">한국어 뜻</div>
+<div id="heardKo" style="font-size:26px;font-weight:bold;color:#7a4b00;line-height:1.4;word-break:break-word"></div>
+</div>
+<div class="row">
+<button class="sm" id="q1">🐢 천천히 말해주세요</button>
+<button class="sm" id="q2">🔁 다시 말해주세요</button>
+</div>
+<div class="row">
+<button class="sm" id="q3">✍️ 써서 보여주세요</button>
+<button class="sm" id="q4">🙏 이해했어요, 감사합니다</button>
+</div>
+</div>
+
 <div class="card">
 <h2>자주 쓰는 상황 (눌러서 바로 듣기)</h2>
 <div class="tabs" id="tabs"></div>
@@ -265,13 +285,13 @@ async function withTimeout(url, ms=8000){
   try { const r = await fetch(url,{signal:c.signal}); if(!r.ok) throw new Error('http'); return await r.json(); }
   finally{ clearTimeout(t); }
 }
-async function translateOnline(q){
+async function translateOnline(q, sl='ko', tl='en'){
   try {
-    const d = await withTimeout('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ko&tl=en&dt=t&q='+encodeURIComponent(q));
+    const d = await withTimeout('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+sl+'&tl='+tl+'&dt=t&q='+encodeURIComponent(q));
     const t = d[0].map(x=>x[0]).join('').trim();
     if (t) return t;
   } catch(e){}
-  const d = await withTimeout('https://api.mymemory.translated.net/get?langpair=ko|en&q='+encodeURIComponent(q));
+  const d = await withTimeout('https://api.mymemory.translated.net/get?langpair='+sl+'|'+tl+'&q='+encodeURIComponent(q));
   const t = (d.responseData && d.responseData.translatedText || '').trim();
   if (!t || /MYMEMORY|INVALID/i.test(t)) throw new Error('fail');
   return t;
@@ -377,6 +397,37 @@ $('micBtn').onclick = () => {
   rec.onerror=()=>{};
   rec.onresult=e=>{ $('ko').value = e.results[0][0].transcript; doTranslate(); };
   rec.start();
+};
+
+
+// ---------- 상대방 영어 듣기 → 한국어 ----------
+let lrec=null, lListening=false;
+const QUICK = {
+  q1:'Could you please speak more slowly? My English is not good.',
+  q2:'Sorry, could you say that again, please?',
+  q3:'Could you please write it down for me?',
+  q4:'I understand. Thank you very much.'
+};
+Object.keys(QUICK).forEach(id => { $(id).onclick = () => { unlockAudio(); speak(QUICK[id], false); }; });
+$('listenBtn').onclick = () => {
+  unlockAudio();
+  if (!SR){ alert('이 브라우저는 음성 인식을 지원하지 않아요. 아이폰은 사파리, 안드로이드는 크롬으로 열어주세요.'); return; }
+  if (lListening){ lrec.stop(); return; }
+  try { player.pause(); } catch(e){}
+  playToken++;
+  lrec = new SR(); lrec.lang='en-AU'; lrec.interimResults=true; lrec.maxAlternatives=1; lrec.continuous=false;
+  let finalText='';
+  lrec.onstart=()=>{ lListening=true; $('listenBtn').textContent='👂 듣는 중... (다 들으면 누르세요)'; $('listenBtn').style.background='#b0121f';
+    $('lis').style.display='block'; $('heardEn').textContent='...'; $('heardKo').textContent=''; };
+  lrec.onend=async()=>{ lListening=false; $('listenBtn').textContent='🎧 상대방 말 듣기 (누르고 상대에게 폰을 가까이)'; $('listenBtn').style.background='#e8a317';
+    const t=finalText;
+    if (!t){ $('heardEn').textContent=''; $('heardKo').textContent='잘 안 들렸어요. 다시 눌러서 상대방 말에 폰을 가까이 대 주세요.'; return; }
+    $('heardKo').textContent='번역 중...';
+    try { $('heardKo').textContent = await translateOnline(t,'en','ko'); }
+    catch(e){ $('heardKo').textContent='번역하지 못했어요. 인터넷 연결을 확인해 주세요.'; } };
+  lrec.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed') alert('마이크 사용을 허용해 주세요. (주소창 옆 설정에서 마이크 허용)'); };
+  lrec.onresult=e=>{ let s=''; for(let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript; $('heardEn').textContent=s; finalText=s; };
+  lrec.start();
 };
 
 // ---------- 버튼 ----------
