@@ -8,7 +8,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;background:#eef4fb;color:#1b2a3a}
-header{background:linear-gradient(135deg,#0b6fb8,#14a37f);color:#fff;padding:16px 16px 14px;text-align:center}
+header{position:relative;background:linear-gradient(135deg,#0b6fb8,#14a37f);color:#fff;padding:16px 16px 14px;text-align:center}
 header h1{margin:0;font-size:21px}
 header p{margin:4px 0 0;font-size:13px;opacity:.9}
 main{max-width:640px;margin:0 auto;padding:14px}
@@ -41,6 +41,16 @@ h2{font-size:16px;margin:0 0 10px}
 /* 마이크 감도 표시 */
 .meter{display:none;height:10px;background:#dde6ef;border-radius:6px;margin-top:8px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#14a37f,#e8a317,#e8505b);transition:width .08s}
+#login{position:fixed;inset:0;z-index:20;background:linear-gradient(135deg,#0b6fb8,#14a37f);display:flex;align-items:center;justify-content:center;padding:20px}
+#loginForm{background:#fff;border-radius:20px;padding:26px 22px;width:100%;max-width:360px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+#loginForm h1{font-size:20px;margin:6px 0 4px;color:#0b3d62}
+#loginForm p{margin:0 0 16px;color:#678;font-size:14px}
+#loginForm .lg-logo{font-size:46px}
+#loginForm input{width:100%;font-size:20px;padding:14px;border:2px solid #c9d8e8;border-radius:12px;margin-bottom:10px;font-family:inherit}
+#loginForm input:focus{outline:none;border-color:#0b6fb8}
+#loginForm button{width:100%}
+#lgMsg{margin-top:10px;font-size:14px;color:#c0392b;min-height:18px}
+.logout{background:rgba(255,255,255,.25);color:#fff;font-size:12px;padding:4px 10px;border-radius:12px;margin-left:6px}
 #big{display:none;position:fixed;inset:0;background:#0b3d62;color:#fff;z-index:9;padding:20px;flex-direction:column;justify-content:center;align-items:center;text-align:center}
 #big div{font-size:min(11vw,64px);font-weight:bold;line-height:1.3}
 #big small{margin-top:30px;opacity:.7;font-size:15px}
@@ -48,8 +58,11 @@ h2{font-size:16px;margin:0 0 10px}
 </style>
 </head>
 <body>
+<div id="login"><form id="loginForm" autocomplete="on"><div class="lg-logo">🇦🇺</div><h1>호주 여행 영어 도우미</h1><p>이름과 비밀번호를 입력하세요</p><input id="lgName" name="username" autocomplete="username" placeholder="이름" required><input id="lgPw" name="password" type="password" autocomplete="current-password" placeholder="비밀번호" required><button type="submit" class="go" id="lgBtn">입장하기</button><div id="lgMsg"></div></form></div>
+<div id="app" style="display:none">
 <header>
 <h1>🇦🇺 호주 여행 영어 도우미</h1>
+<div id="who" style="position:absolute;right:10px;top:10px;font-size:12px;opacity:.95"></div>
 <p>한국어로 쓰거나 말하면 → 영어로 바꿔서 읽어줘요</p>
 </header>
 <main>
@@ -120,9 +133,45 @@ h2{font-size:16px;margin:0 0 10px}
 
 </main>
 
+</div><!-- /app -->
 <div id="big"><div id="bigText"></div><small>화면을 누르면 닫혀요</small></div>
 
 <script>
+// ---------- 로그인 (이름 + 비밀번호) ----------
+const AUTH_SALT = 'aus-trip-2026';
+const ACCOUNTS = { '강미소': '3ac591497bd3f698140f1b1e8414a42e7cf2049b1c977894d80ceab7a2b346f3' };   // 이름 -> 비밀번호 해시
+async function sha256(s){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function enterApp(name){
+  document.getElementById('login').style.display='none';
+  document.getElementById('app').style.display='block';
+  const w = document.getElementById('who');
+  w.innerHTML = ''; w.append(document.createTextNode(name+' 님'));
+  const b = document.createElement('button'); b.className='logout'; b.textContent='나가기';
+  b.onclick = () => { localStorage.removeItem('authUser'); location.reload(); };
+  w.append(b);
+}
+(function(){
+  const lm = document.getElementById('lgMsg');
+  let fails = 0, lockUntil = 0;
+  const saved = localStorage.getItem('authUser');
+  if (saved && ACCOUNTS[saved]) { enterApp(saved); return; }
+  document.getElementById('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const now = Date.now();
+    if (now < lockUntil){ lm.textContent = Math.ceil((lockUntil-now)/1000)+'초 뒤에 다시 시도해 주세요.'; return; }
+    const name = document.getElementById('lgName').value.trim();
+    const pw = document.getElementById('lgPw').value;
+    let hh = ''; try { hh = await sha256(AUTH_SALT+'|'+name+'|'+pw); } catch(err){}
+    if (ACCOUNTS[name] && ACCOUNTS[name] === hh){
+      localStorage.setItem('authUser', name); lm.textContent=''; enterApp(name);
+    } else {
+      fails++; lm.textContent = '이름 또는 비밀번호가 맞지 않아요.';
+      if (fails>=5){ lockUntil = Date.now()+30000; fails=0; lm.textContent='5번 틀렸어요. 30초 뒤에 다시 시도해 주세요.'; }
+      document.getElementById('lgPw').value='';
+    }
+  });
+})();
+
 // ---------- 자주 쓰는 표현 (인터넷 없이도 사용 가능) ----------
 const PRESETS = {
 "공항":[
