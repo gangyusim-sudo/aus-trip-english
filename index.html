@@ -494,7 +494,11 @@ function makeListener(o){
   o.onState(true);
   idle = setTimeout(finish, o.silenceMs() ? 12000 : 45000);
   (async ()=>{
-    try { mic = await openMic(); } catch(e){ mic=null; }
+    let late=false;
+    try {
+      mic = await Promise.race([ openMic(), new Promise((_,rej)=>setTimeout(()=>{ late=true; rej(new Error('timeout')); }, 6000)) ]);
+    } catch(e){ mic=null; }
+    if (late) { /* 늦게 열린 마이크는 쓰지 않음 */ }
     if (stopped || finished){ if (mic) mic.stop(); return; }
     if (mic && o.meter){
       o.meter.style.display='block';
