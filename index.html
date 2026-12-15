@@ -311,9 +311,11 @@ function similarPreset(q){
   return score>=2 ? best : null;
 }
 
+let translating=false;
 async function doTranslate(){
   const q = $('ko').value.trim();
   if (!q){ $('ko').focus(); return; }
+  if (translating) return; translating=true; setTimeout(()=>translating=false, 400);
   $('goBtn').disabled = true; $('goBtn').textContent = '번역 중...';
   let en = findPreset(q), note = '';
   if (!en){
@@ -389,11 +391,40 @@ function renderPresets(){
 
 // ---------- 음성 인식 공통: 말이 끊겨도 계속 듣고, 충분히 조용해지면 그때 끝냄 ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// 겹치는 텍스트 합치기 (폰마다 같은 말을 누적/반복해서 주는 문제 방지)
+function mergeText(a, b){
+  a=(a||'').trim(); b=(b||'').trim();
+  if (!a) return b; if (!b) return a;
+  if (b===a || a.endsWith(b)) return a;
+  if (b.startsWith(a)) return b;
+  if (a.startsWith(b)) return a;
+  // a의 끝과 b의 앞이 겹치면 겹친 부분만 한 번 사용
+  const max = Math.min(a.length, b.length);
+  for (let n=max; n>=4; n--){ if (a.slice(-n)===b.slice(0,n)) return a+b.slice(n); }
+  return a+' '+b;
+}
+// 같은 구절이 연달아 반복되면 한 번만 남기기
+function collapseRepeat(s){
+  let w = s.trim().split(/\s+/).filter(Boolean);
+  let changed = true;
+  while (changed){
+    changed = false;
+    for (let n=Math.floor(w.length/2); n>=2 && !changed; n--){
+      for (let i=0; i+2*n<=w.length; i++){
+        let same=true;
+        for (let k=0;k<n;k++) if (w[i+k]!==w[i+n+k]){ same=false; break; }
+        if (same){ w.splice(i+n, n); changed=true; break; }
+      }
+    }
+  }
+  if (w.length===2 && w[0]===w[1]) w=[w[0]];
+  return w.join(' ');
+}
 function makeListener(o){
   // o: lang, silenceMs(말이 멈춘 뒤 기다리는 시간), maxMs(최대 듣는 시간), onText(text), onDone(text), onState(bool)
   let committed='', cur='', stopped=false, finished=false, timer=null, idle=null, rec=null, fastEnds=0, lastStart=0;
   const t0 = Date.now();
-  const full = () => (committed+' '+cur).trim();
+  const full = () => collapseRepeat(mergeText(committed, cur));
   const done = () => { if (finished) return; finished=true; clearTimeout(timer); clearTimeout(idle); o.onState(false); o.onDone(full()); };
   const finish = () => {
     if (stopped) return; stopped=true; clearTimeout(timer); clearTimeout(idle);
@@ -404,8 +435,8 @@ function makeListener(o){
     rec = new SR(); rec.lang=o.lang; rec.continuous=true; rec.interimResults=true; rec.maxAlternatives=1;
     cur=''; lastStart=Date.now();
     rec.onresult = e => {
-      let s=''; for (let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript+' ';
-      cur = s.trim(); o.onText(full());
+      let s=''; for (let i=0;i<e.results.length;i++) s = mergeText(s, e.results[i][0].transcript);
+      cur = collapseRepeat(s); o.onText(full());
       clearTimeout(idle); clearTimeout(timer);
       if (full() && o.silenceMs()) timer = setTimeout(finish, o.silenceMs());
     };
