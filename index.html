@@ -535,12 +535,14 @@ function collapseRepeat(s){
 }
 // 마이크 증폭: 작은 소리도 잘 들리게 소리를 키워서 인식기에 전달 (지원되는 브라우저에서만), 입력 레벨 표시
 const BOOST = 6;
-async function openMic(){
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+let sharedMic = null, sharedMicPromise = null;
+// 마이크는 한 번만 열고 계속 재사용 (매번 새로 열면 "마이크 허용" 창이 반복해서 뜸)
+async function buildMic(){
   const stream = await navigator.mediaDevices.getUserMedia({audio:{
     autoGainControl:true, noiseSuppression:false, echoCancellation:false, channelCount:1 }});
   const AC = window.AudioContext || window.webkitAudioContext;
   const ctx = new AC();
-  try { await ctx.resume(); } catch(e){}
   const src = ctx.createMediaStreamSource(stream);
   const gain = ctx.createGain(); gain.gain.value = BOOST;
   const comp = ctx.createDynamicsCompressor();
@@ -549,11 +551,23 @@ async function openMic(){
   const an = ctx.createAnalyser(); an.fftSize=512;
   src.connect(gain); gain.connect(comp); comp.connect(dest); comp.connect(an);
   const buf = new Uint8Array(an.fftSize);
-  return {
+  const raw = stream.getAudioTracks();
+  const m = {
     track: dest.stream.getAudioTracks()[0],
-    level(){ an.getByteTimeDomainData(buf); let m=0; for (const v of buf) m=Math.max(m,Math.abs(v-128)); return Math.min(1,m/90); },
-    stop(){ try{stream.getTracks().forEach(t=>t.stop());}catch(e){} try{ctx.close();}catch(e){} }
+    level(){ an.getByteTimeDomainData(buf); let mx=0; for (const v of buf) mx=Math.max(mx,Math.abs(v-128)); return Math.min(1,mx/90); },
+    on(){ raw.forEach(t=>t.enabled=true); try{ctx.resume();}catch(e){} },
+    off(){ raw.forEach(t=>t.enabled=false); },   // 닫지 않고 소리만 꺼 둠 (다시 허용 묻지 않음)
+    alive(){ return raw.every(t=>t.readyState==='live'); },
+    stop(){ m.off(); }
   };
+  return m;
+}
+async function openMic(){
+  if (IS_IOS) return null;  // 아이폰은 마이크를 두 번 열면 허용을 또 물어서 기본 마이크만 사용
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
+  if (sharedMic && sharedMic.alive()){ sharedMic.on(); return sharedMic; }
+  if (!sharedMicPromise) sharedMicPromise = buildMic().then(m=>{ sharedMic=m; return m; }).finally(()=>{ sharedMicPromise=null; });
+  const m = await sharedMicPromise; m.on(); return m;
 }
 function makeListener(o){
   // o: lang, silenceMs(말이 멈춘 뒤 기다리는 시간), maxMs(최대 듣는 시간), onText(text), onDone(text), onState(bool)
