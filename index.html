@@ -38,6 +38,9 @@ h2{font-size:16px;margin:0 0 10px}
 .ph .e{display:block;font-size:13px;color:#5a7690;margin-top:2px}
 .ph .play{font-size:22px}
 .star{background:none;font-size:24px;padding:4px 8px;color:#e0a800}
+/* 마이크 상태 표시 */
+.stat{display:none;margin-top:8px;padding:8px 10px;border-radius:10px;background:#eef6ff;color:#0b3d62;font-size:14px;text-align:center}
+.stat.err{background:#fde8e8;color:#9b1c1c}
 /* 마이크 감도 표시 */
 .meter{display:none;height:10px;background:#dde6ef;border-radius:6px;margin-top:8px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#14a37f,#e8a317,#e8505b);transition:width .08s}
@@ -90,8 +93,10 @@ h2{font-size:16px;margin:0 0 10px}
 <button class="go" id="goBtn">영어로 바꾸기</button>
 </div>
 <div class="meter" id="koMeter"><i></i></div>
+<div class="stat" id="koStatus"></div>
 <button class="go" id="koDone" style="display:none;width:100%;margin-top:10px;background:#14a37f;font-size:20px;padding:16px">✅ 말 끝! 영어로 통역하기</button>
 <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:#456"><input type="checkbox" id="manualMode" style="width:20px;height:20px"> 자동으로 끊지 않기 (내가 버튼 누를 때만 통역)</label>
+<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:#456"><input type="checkbox" id="boostMode" style="width:20px;height:20px"> 소리 키우기 (실험, 인식이 안 되면 끄세요)</label>
 </div>
 
 <div class="card" id="result">
@@ -113,6 +118,7 @@ h2{font-size:16px;margin:0 0 10px}
 <h2>👂 상대방 영어 듣고 한국어로 알려주기</h2>
 <button class="go" id="listenBtn" style="width:100%;background:#e8a317;font-size:20px;padding:18px">🎧 상대방 말 듣기 (누르고 상대에게 폰을 가까이)</button>
 <div class="meter" id="enMeter"><i></i></div>
+<div class="stat" id="enStatus"></div>
 <button class="go" id="enDone" style="display:none;width:100%;margin-top:10px;background:#14a37f;font-size:20px;padding:16px">✅ 상대 말 끝! 한국어로 통역하기</button>
 <div id="lis" style="display:none;margin-top:12px">
 <div style="font-size:13px;color:#888">들린 영어 (말이 멈추면 자동 번역 / 초록 "말 끝" 버튼으로 바로 통역)</div>
@@ -563,7 +569,9 @@ async function buildMic(){
   };
   return m;
 }
+const boostOn = () => localStorage.getItem('boost')==='1';
 async function openMic(){
+  if (!boostOn()) return null;   // 기본은 끔: 마이크를 따로 열면 일부 폰에서 음성 인식과 충돌함
   if (IS_IOS) return null;  // 아이폰은 마이크를 두 번 열면 허용을 또 물어서 기본 마이크만 사용
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
   if (sharedMic && sharedMic.alive()){ sharedMic.on(); return sharedMic; }
@@ -581,11 +589,12 @@ function warmStop(){
 document.addEventListener('visibilitychange', () => { if (document.hidden) warmStop(); });
 function makeListener(o){
   // o: lang, silenceMs(말이 멈춘 뒤 기다리는 시간), maxMs(최대 듣는 시간), onText(text), onDone(text), onState(bool)
-  let committed='', cur='', stopped=false, finished=false, timer=null, idle=null, rec=null, fastEnds=0, lastStart=0, base=0, lastLen=0;
+  let lastErr='', committed='', cur='', stopped=false, finished=false, timer=null, idle=null, rec=null, fastEnds=0, lastStart=0, base=0, lastLen=0;
   let mic=null, plain=false, gotAny=false, raf=0, boostTimer=null;
+  const say = (m, err) => { const s=o.status; if(!s) return; if(!m){ s.style.display='none'; return; } s.textContent=m; s.className='stat'+(err?' err':''); s.style.display='block'; };
   const t0 = Date.now();
   const full = () => collapseRepeat(mergeText(committed, cur));
-  const done = () => { if (finished) return; finished=true; clearTimeout(timer); clearTimeout(idle); clearTimeout(boostTimer); cancelAnimationFrame(raf); if (o.meter) { o.meter.style.display='none'; o.meter.firstElementChild.style.width='0'; } if (mic) mic.stop(); o.onState(false); o.onDone(full()); };
+  const done = () => { if (finished) return; finished=true; clearTimeout(timer); clearTimeout(idle); clearTimeout(boostTimer); cancelAnimationFrame(raf); if (o.meter) { o.meter.style.display='none'; o.meter.firstElementChild.style.width='0'; } if (mic) mic.stop(); if (!lastErr) say(''); o.onState(false); o.onDone(full()); };
   const park = () => {
     // 인식기를 끄지 않고 대기 상태로 둠 (다음에 누르면 새로 시작하지 않고 이어서 사용)
     const r = rec; if (!r || !r.__live) return;
@@ -602,18 +611,23 @@ function makeListener(o){
   const bind = () => {
     const r = rec;
     r.onresult = e => {
-      gotAny = true; lastLen = e.results.length;
+      gotAny = true; lastLen = e.results.length; lastErr=''; say('');
       let s=''; for (let i=base;i<e.results.length;i++) s = mergeText(s, e.results[i][0].transcript);
       cur = collapseRepeat(s); o.onText(full());
       clearTimeout(idle); clearTimeout(timer);
       if (!stopped && full() && o.silenceMs()) timer = setTimeout(finish, o.silenceMs());
     };
     r.onerror = e => {
-      if (e.error==='not-allowed' || e.error==='service-not-allowed'){
-        alert('마이크 사용을 허용해 주세요. (주소창 옆 설정에서 마이크 허용)');
+      const er = e.error;
+      if (er==='not-allowed' || er==='service-not-allowed'){
+        lastErr = er; say('마이크가 허용되지 않았어요. 주소창 옆 자물쇠(설정)에서 마이크를 허용해 주세요. 카카오톡 안이면 크롬/사파리로 열어 주세요.', true);
         warmStop(); stopped=true; finished=false; committed=''; cur=''; done();
-      }
+      } else if (er==='audio-capture'){ lastErr = er; say('마이크를 쓸 수 없어요. 다른 앱이 마이크를 쓰고 있지 않은지 확인해 주세요.', true); }
+      else if (er==='network'){ lastErr = er; say('인터넷 연결을 확인해 주세요. 음성 인식에 인터넷이 필요해요.', true); }
+      else if (er==='language-not-supported'){ lastErr = er; say('이 폰은 이 언어의 음성 인식을 지원하지 않아요.', true); }
     };
+    r.onstart = () => { if (!lastErr) say('🎤 듣고 있어요. 말씀하세요.'); };
+    r.onspeechstart = () => { say(''); };
     r.onend = () => {
       r.__live = false;
       if (stopped){ done(); return; }
@@ -627,7 +641,7 @@ function makeListener(o){
     if (warm && warm.lang===o.lang && warm.rec.__live){
       // 대기 중인 인식기 재사용: 새로 시작하지 않으므로 허용/앱 선택 창이 뜨지 않음
       clearTimeout(warm.timer); rec = warm.rec; base = warm.base; lastLen = base; warm = null;
-      cur=''; lastStart=Date.now(); bind(); return;
+      cur=''; lastStart=Date.now(); bind(); say('🎤 듣고 있어요. 말씀하세요.'); return;
     }
     warmStop();
     rec = new SR(); rec.lang=o.lang; rec.continuous=true; rec.interimResults=true; rec.maxAlternatives=1;
@@ -646,7 +660,7 @@ function makeListener(o){
   (async ()=>{
     let late=false;
     try {
-      mic = await Promise.race([ openMic(), new Promise((_,rej)=>setTimeout(()=>{ late=true; rej(new Error('timeout')); }, 6000)) ]);
+      mic = !boostOn() ? null : await Promise.race([ openMic(), new Promise((_,rej)=>setTimeout(()=>{ late=true; rej(new Error('timeout')); }, 6000)) ]);
     } catch(e){ mic=null; }
     if (stopped || finished){ if (mic) mic.stop(); return; }
     if (mic && o.meter){
@@ -679,6 +693,8 @@ function makeListener(o){
 const manual = () => $('manualMode').checked;
 $('manualMode').checked = localStorage.getItem('manual')==='1';
 $('manualMode').onchange = () => localStorage.setItem('manual', manual()?'1':'0');
+$('boostMode').checked = boostOn();
+$('boostMode').onchange = () => { localStorage.setItem('boost', $('boostMode').checked?'1':'0'); };
 
 // ---------- 음성 입력 (한국어) ----------
 let koL = null;
@@ -690,7 +706,7 @@ $('micBtn').onclick = () => {
   playToken++;
   $('ko').value='';
   koL = makeListener({
-    lang:'ko-KR', meter:$('koMeter'), silenceMs:()=>manual()?0:2500, maxMs:90000,
+    lang:'ko-KR', meter:$('koMeter'), status:$('koStatus'), silenceMs:()=>manual()?0:2500, maxMs:90000,
     onText: t => { $('ko').value = t; },
     onState: on => {
       $('micBtn').classList.toggle('on', on);
@@ -724,7 +740,7 @@ $('listenBtn').onclick = () => {
   playToken++;
   $('lis').style.display='block'; $('heardEn').textContent='...'; $('heardKo').textContent='';
   enL = makeListener({
-    lang:'en-AU', meter:$('enMeter'), silenceMs:()=>manual()?0:3500, maxMs:120000,
+    lang:'en-AU', meter:$('enMeter'), status:$('enStatus'), silenceMs:()=>manual()?0:3500, maxMs:120000,
     onText: t => { $('heardEn').textContent = t; },
     onState: on => {
       $('listenBtn').textContent = on ? '👂 듣는 중... 상대가 다 말하면 누르세요' : LBTN;
