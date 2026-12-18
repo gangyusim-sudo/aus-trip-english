@@ -365,12 +365,14 @@ function chunks(text){
 }
 function playOne(url, rate){
   return new Promise((resolve,reject)=>{
-    player.onended = resolve;
-    player.onerror = () => reject(new Error('audio'));
+    let started=false;
+    player.onplaying = () => { started=true; };
+    player.onended = () => resolve(true);
+    player.onerror = () => { const e=new Error('audio'); e.started=started; reject(e); };
     player.src = url;
     player.playbackRate = rate; player.defaultPlaybackRate = rate;
     try { player.preservesPitch = true; player.webkitPreservesPitch = true; } catch(e){}
-    player.play().catch(reject);
+    player.play().catch(err => { err.started=started; reject(err); });
   });
 }
 function speakFallback(text, rate){
@@ -381,18 +383,27 @@ function speakFallback(text, rate){
   if (v){ u.voice = v; u.lang = v.lang; } else u.lang = 'en-AU';
   u.rate = rate; speechSynthesis.speak(u);
 }
-async function speak(text, slow=false){
+let lastSpeak = {text:'', t:0};
+// force=true: 사용자가 직접 누른 듣기 (항상 처음부터 재생), false: 번역 직후 자동 읽기 (같은 문장이 연달아 두 번 읽히지 않게 막음)
+async function speak(text, slow=false, force=false){
+  if (!force && lastSpeak.text===text && Date.now()-lastSpeak.t<6000) return;
+  lastSpeak = {text, t:Date.now()};
   const my = ++playToken;
   try { player.pause(); } catch(e){}
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   const rate = slow ? 0.7 : 1.0;
+  const parts = chunks(text);
+  let i = 0;
   try {
-    for (const c of chunks(text)){
+    for (; i<parts.length; i++){
       if (my!==playToken) return;
-      await playOne(ttsUrl(c), rate);
+      await playOne(ttsUrl(parts[i]), rate);
     }
   } catch(e){
-    if (my===playToken) speakFallback(text, slow?0.6:0.95);
+    if (my!==playToken || (e && e.name==='AbortError')) return;
+    // 이미 소리가 나기 시작한 조각은 다시 읽지 않고, 남은 부분만 대체 음성으로 읽음
+    const rest = (e && e.started) ? parts.slice(i+1) : parts.slice(i);
+    if (rest.length) speakFallback(rest.join(' '), slow?0.6:0.95);
   }
 }
 
@@ -431,11 +442,13 @@ function similarPreset(q){
   return score>=2 ? best : null;
 }
 
-let translating=false;
+let trToken=0, inflightQ='', lastTr={q:'',t:0};
 async function doTranslate(){
   const q = $('ko').value.trim();
   if (!q){ $('ko').focus(); return; }
-  if (translating) return; translating=true; setTimeout(()=>translating=false, 400);
+  if (inflightQ===q) return;                                   // 같은 문장을 번역 중이면 무시
+  if (lastTr.q===q && Date.now()-lastTr.t<5000) return;       // 방금 끝난 같은 문장 재요청 무시
+  inflightQ=q; const my=++trToken;
   $('goBtn').disabled = true; $('goBtn').textContent = '번역 중...';
   let en = findPreset(q), note = '';
   if (!en){
@@ -446,6 +459,9 @@ async function doTranslate(){
       else { en = ''; note = '번역하지 못했어요. 인터넷 연결을 확인하거나 아래 "자주 쓰는 상황"을 이용해 주세요.'; }
     }
   }
+  inflightQ='';
+  if (my!==trToken) return;                                    // 더 새로운 요청이 있으면 이 결과는 버림
+  lastTr={q,t:Date.now()};
   $('goBtn').disabled = false; $('goBtn').textContent = '영어로 바꾸기';
   show(q, en, note);
   if (en){ speak(en); addHist(q,en); }
@@ -478,7 +494,7 @@ function rowHtml(item, withStar){
   k.children[0].textContent = item.ko; k.children[1].textContent = item.en;
   const play = document.createElement('span'); play.className='play'; play.textContent='🔊';
   d.append(k, play);
-  d.onclick = () => { show(item.ko,item.en); speak(item.en); };
+  d.onclick = () => { show(item.ko,item.en); speak(item.en,false,true); };
   if (withStar){
     const s = document.createElement('button'); s.className='star';
     s.textContent = isFav(item.en)?'★':'☆';
@@ -540,6 +556,25 @@ function collapseRepeat(s){
   if (w.length===2 && w[0]===w[1]) w=[w[0]];
   return w.join(' ');
 }
+// 말하다가 고쳐 말한 부분(예: "짐을 어디 짐을 어디서 찾을 수 있죠") 정리: 앞의 말하다 만 조각을 지움
+function fixRestarts(s){
+  let w = s.trim().split(/\s+/).filter(Boolean);
+  const sim = (x,y) => x===y || (Math.min(x.length,y.length)>=2 && (x.startsWith(y) || y.startsWith(x)));
+  let changed = true, guard = 0;
+  while (changed && guard++ < 30){
+    changed = false;
+    for (let n=1; n<=4 && !changed; n++){
+      for (let i=0; i+2*n<=w.length && !changed; i++){
+        let ok = true;
+        for (let k=0;k<n;k++) if (!sim(w[i+k], w[i+n+k])){ ok=false; break; }
+        if (!ok) continue;
+        if (n===1 && w[i].length<2) continue;
+        w.splice(i, n); changed = true;   // 앞 조각 삭제, 뒤의 완성된 말만 남김
+      }
+    }
+  }
+  return w.join(' ');
+}
 // 마이크 증폭: 작은 소리도 잘 들리게 소리를 키워서 인식기에 전달 (지원되는 브라우저에서만), 입력 레벨 표시
 const BOOST = 6;
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
@@ -593,7 +628,7 @@ function makeListener(o){
   let mic=null, plain=false, gotAny=false, raf=0, boostTimer=null;
   const say = (m, err) => { const s=o.status; if(!s) return; if(!m){ s.style.display='none'; return; } s.textContent=m; s.className='stat'+(err?' err':''); s.style.display='block'; };
   const t0 = Date.now();
-  const full = () => collapseRepeat(mergeText(committed, cur));
+  const full = () => fixRestarts(collapseRepeat(mergeText(committed, cur)));
   const done = () => { if (finished) return; finished=true; clearTimeout(timer); clearTimeout(idle); clearTimeout(boostTimer); cancelAnimationFrame(raf); if (o.meter) { o.meter.style.display='none'; o.meter.firstElementChild.style.width='0'; } if (mic) mic.stop(); if (!lastErr) say(''); o.onState(false); o.onDone(full()); };
   const park = () => {
     // 인식기를 끄지 않고 대기 상태로 둠 (다음에 누르면 새로 시작하지 않고 이어서 사용)
@@ -730,7 +765,7 @@ const QUICK = {
   q3:'Could you please write it down for me?',
   q4:'I understand. Thank you very much.'
 };
-Object.keys(QUICK).forEach(id => { $(id).onclick = () => { unlockAudio(); speak(QUICK[id], false); }; });
+Object.keys(QUICK).forEach(id => { $(id).onclick = () => { unlockAudio(); speak(QUICK[id], false, true); }; });
 const LBTN = '🎧 상대방 말 듣기 (누르고 상대에게 폰을 가까이)';
 $('listenBtn').onclick = () => {
   unlockAudio();
@@ -765,8 +800,8 @@ $('goBtn').onclick = () => { unlockAudio(); doTranslate(); };
 document.addEventListener('touchstart', unlockAudio, {once:true, capture:true});
 document.addEventListener('click', unlockAudio, {once:true, capture:true});
 $('ko').addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); doTranslate(); }});
-$('playBtn').onclick = () => current && speak(current.en, false);
-$('slowBtn').onclick = () => current && speak(current.en, true);
+$('playBtn').onclick = () => current && speak(current.en, false, true);
+$('slowBtn').onclick = () => current && speak(current.en, true, true);
 $('favBtn').onclick = () => current && toggleFav(current);
 $('copyBtn').onclick = () => { if(current){ navigator.clipboard && navigator.clipboard.writeText(current.en); $('copyBtn').textContent='복사됨'; setTimeout(()=>$('copyBtn').textContent='복사',1200);} };
 $('showBtn').onclick = () => { if(current){ $('bigText').textContent=current.en; $('big').style.display='flex'; } };
