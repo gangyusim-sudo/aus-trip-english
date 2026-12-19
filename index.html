@@ -425,7 +425,9 @@ async function withTimeout(url, ms=8000){
   try { const r = await fetch(url,{signal:c.signal}); if(!r.ok) throw new Error('http'); return await r.json(); }
   finally{ clearTimeout(t); }
 }
+const OFFLINE_MSG = '인터넷이 끊겨 있어요. 저장한 문장과 상황별 회화는 오프라인에서도 바로 보실 수 있어요!';
 async function translateOnline(q, sl='ko', tl='en'){
+  if (!navigator.onLine) throw new Error('offline');
   try {
     const d = await withTimeout('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+sl+'&tl='+tl+'&dt=t&q='+encodeURIComponent(q));
     const t = d[0].map(x=>x[0]).join('').trim();
@@ -461,8 +463,12 @@ async function doTranslate(){
     try { en = await translateOnline(q); }
     catch(e){
       const s = similarPreset(q);
-      if (s){ en = s[1]; note = '인터넷 연결이 약해서 비슷한 준비된 문장을 보여드려요: "'+s[0]+'"'; }
-      else { en = ''; note = '번역하지 못했어요. 인터넷 연결을 확인하거나 아래 "자주 쓰는 상황"을 이용해 주세요.'; }
+      const off = !navigator.onLine;
+      if (s){
+        en = s[1];
+        note = (off ? OFFLINE_MSG + ' ' : '인터넷 연결이 약해서 ') + '비슷한 준비된 문장을 보여드려요: "'+s[0]+'"';
+      }
+      else { en = ''; note = off ? OFFLINE_MSG : '번역하지 못했어요. 인터넷 연결을 확인하거나 아래 "자주 쓰는 상황"을 이용해 주세요.'; }
     }
   }
   inflightQ='';
@@ -664,7 +670,7 @@ function makeListener(o){
         lastErr = er; say('마이크가 허용되지 않았어요. 주소창 옆 자물쇠(설정)에서 마이크를 허용해 주세요. 카카오톡 안이면 크롬/사파리로 열어 주세요.', true);
         warmStop(); stopped=true; finished=false; committed=''; cur=''; done();
       } else if (er==='audio-capture'){ lastErr = er; say('마이크를 쓸 수 없어요. 다른 앱이 마이크를 쓰고 있지 않은지 확인해 주세요.', true); }
-      else if (er==='network'){ lastErr = er; say('인터넷 연결을 확인해 주세요. 음성 인식에 인터넷이 필요해요.', true); }
+      else if (er==='network'){ lastErr = er; say(navigator.onLine ? '인터넷 연결을 확인해 주세요. 음성 인식에 인터넷이 필요해요.' : '인터넷이 끊겨 있어요. 음성 인식에는 인터넷이 필요해요. 저장한 문장과 상황별 회화는 오프라인에서도 바로 보실 수 있어요!', true); }
       else if (er==='language-not-supported'){ lastErr = er; say('이 폰은 이 언어의 음성 인식을 지원하지 않아요.', true); }
     };
     r.onstart = () => { if (!lastErr) say('🎤 듣고 있어요. 말씀하세요.'); };
@@ -794,7 +800,7 @@ $('listenBtn').onclick = () => {
       $('heardEn').textContent = t.trim();
       $('heardKo').textContent='번역 중...';
       try { $('heardKo').textContent = fixKo(await translateOnline(t.trim(),'en','ko')); }
-      catch(e){ $('heardKo').textContent='번역하지 못했어요. 인터넷 연결을 확인해 주세요.'; }
+      catch(e){ $('heardKo').textContent = navigator.onLine ? '번역하지 못했어요. 인터넷 연결을 확인해 주세요.' : '인터넷이 끊겨 있어요. 상대 말을 한국어로 번역하려면 인터넷이 필요해요. 저장한 문장과 상황별 회화는 오프라인에서도 바로 보실 수 있어요!'; }
     }
   });
 };
@@ -816,6 +822,11 @@ $('clearHist').onclick = () => { save('hist',[]); renderHist(); };
 
 renderTabs(); renderPresets(); renderFavs(); renderHist();
 window.__ready = true;
+
+// ---------- 오프라인 모드 (Service Worker) ----------
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>
