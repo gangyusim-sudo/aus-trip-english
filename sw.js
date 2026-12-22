@@ -3,7 +3,7 @@
 // 번역 API(Google Translate / MyMemory)와 읽어주기(TTS) 같은 외부 요청은 캐시하지 않고 그대로 둡니다.
 
 const CACHE_PREFIX = 'aus-trip-english-';
-const CACHE_NAME = CACHE_PREFIX + 'v2';
+const CACHE_NAME = CACHE_PREFIX + 'v3';
 const APP_SHELL = [
   './',
   './index.html',
