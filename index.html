@@ -69,6 +69,56 @@ h2{font-size:16px;margin:0 0 10px}
 #big div{font-size:min(11vw,64px);font-weight:bold;line-height:1.3}
 #big small{margin-top:30px;opacity:.7;font-size:15px}
 .empty{color:#999;font-size:14px;text-align:center;padding:8px}
+/* 상황별 대화 연습 (4단계 롤플레이) */
+.dlg-intro{font-size:13px;color:#5a7690;margin:-4px 0 10px;line-height:1.45}
+.dlg-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.dlg-tab{display:flex;flex-direction:column;align-items:center;gap:1px;background:#e3edf7;color:#0b3d62;font-size:16px;padding:9px 6px;border-radius:14px;border:2px solid transparent;line-height:1.25}
+.dlg-tab.act{background:#0b6fb8;color:#fff;border-color:#0b6fb8}
+.dlg-tab.done{background:#e9f7f2;color:#0b6f5e;border-color:#14a37f}
+.dlg-tab.done.act{background:#0b6fb8;color:#fff;border-color:#14a37f}
+.dlg-tab .bg{font-size:12px;font-weight:bold;color:#14a37f;visibility:hidden}
+.dlg-tab.act .bg{color:#b9f3e0}
+.dlg-tab.done .bg{visibility:visible}
+.dlg-opts{display:flex;flex-direction:column;gap:6px;background:#f4f8fc;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.dlg-opt{display:flex;align-items:center;gap:8px;font-size:15px;color:#284a66;font-weight:bold;line-height:1.3}
+.dlg-opt input{width:22px;height:22px;flex:none}
+.dlg-modes{display:flex;gap:8px;margin:0 0 10px}
+.dlg-mode{flex:1;background:#e3edf7;color:#0b3d62;font-size:15px;padding:12px 6px;border-radius:12px}
+.dlg-mode.act{background:#0b6fb8;color:#fff}
+.dlg-stage-name{font-size:15px;font-weight:bold;color:#0b3d62;margin:2px 0 10px}
+.dlg-turn{border-radius:16px;padding:12px;margin-bottom:10px;max-width:94%}
+.dlg-turn.staff{background:#e3edf7;border-left:6px solid #0b6fb8;margin-right:auto;border-bottom-left-radius:4px}
+.dlg-turn.me{background:#e9f7f2;border-right:6px solid #14a37f;margin-left:auto;border-bottom-right-radius:4px}
+.dlg-turn.step{padding:16px;max-width:100%}
+.dlg-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.dlg-badge{background:#0b6fb8;color:#fff;font-size:13px;font-weight:bold;padding:2px 9px;border-radius:10px}
+.dlg-badge.me{background:#14a37f}
+.dlg-note{font-size:12px;color:#5a7690;font-weight:bold}
+.dlg-en{font-size:23px;font-weight:bold;color:#0b3d62;line-height:1.3;word-break:break-word}
+.dlg-turn.step .dlg-en{font-size:27px}
+.dlg-ko{font-size:18px;color:#33556f;margin-top:4px;line-height:1.35}
+.dlg-ko.cue{font-size:21px;font-weight:bold;color:#0b3d62;margin:2px 0 4px}
+.dlg-turn.step .dlg-ko.cue{font-size:24px}
+.dlg-hint{font-size:14px;color:#7a5a00;background:#fff6dc;border-radius:10px;padding:8px 10px;margin:8px 0;line-height:1.4}
+.dlg-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.dlg-b{flex:1;min-width:84px;font-size:16px;padding:11px 8px;border-radius:11px;background:#14a37f;color:#fff}
+.dlg-b.slow{background:#6c8cae}
+.dlg-b.show{background:#fff;color:#0b3d62;border:2px solid #c9d8e8}
+.dlg-reveal{width:100%;margin-top:8px;background:#0b6fb8;color:#fff;font-size:19px;padding:14px;border-radius:12px}
+.dlg-link{background:none;color:#5a7690;font-size:14px;text-decoration:underline;padding:6px 4px;font-weight:bold}
+.dlg-en-alts{margin-top:2px}
+.dlg-altrow{display:flex;align-items:center;gap:6px;margin-top:4px}
+.dlg-alttext{flex:1;font-size:21px;font-weight:bold;color:#0b3d62;line-height:1.3;word-break:break-word}
+.dlg-turn.step .dlg-alttext{font-size:24px}
+.dlg-altrow .dlg-b{flex:none;min-width:0;padding:9px 12px}
+.dlg-count{text-align:center;font-size:14px;font-weight:bold;color:#5a7690;margin-bottom:6px}
+.dlg-navrow{margin-top:4px}
+.dlg-nav{flex:1;background:#e3edf7;color:#0b3d62;font-size:18px;padding:14px 8px}
+.dlg-nav.go{background:#0b6fb8;color:#fff}
+.dlg-nav:disabled{opacity:.4}
+.dlg-donebtn{width:100%;background:#14a37f;color:#fff;font-size:19px;padding:15px}
+.dlg-donebtn.done{background:#e9f7f2;color:#0b6f5e;border:2px solid #14a37f}
+.dlg-meta{font-size:14px;color:#14825f;text-align:center;margin-top:8px;min-height:18px;font-weight:bold;line-height:1.4}
 </style>
 </head>
 <body>
@@ -91,6 +141,8 @@ h2{font-size:16px;margin:0 0 10px}
 <p>한국어로 쓰거나 말하면 → 영어로 바꿔서 읽어줘요</p>
 </header>
 <main>
+
+<button type="button" id="dlgJump" style="width:100%;margin-bottom:12px;background:#0b3d62;color:#fff;font-size:17px;padding:12px;border-radius:24px">🗣️ 상황별 대화 연습 (4단계) 바로 가기 ↓</button>
 
 <div class="card">
 <textarea id="ko" placeholder="여기에 한국어로 입력하세요&#10;예) 짐을 어디서 찾을 수 있죠?"></textarea>
@@ -142,6 +194,24 @@ h2{font-size:16px;margin:0 0 10px}
 </div>
 </div>
 
+<div class="card" id="dlgCard" style="border:3px solid #0b6fb8">
+<h2>🗣️ 상황별 대화 연습 (4단계 롤플레이)</h2>
+<div class="dlg-intro">아침 8시 전화 연습처럼 1단계 입국심사 → 2단계 숙소 체크인 → 3단계 택시 → 4단계 마트를 순서대로 말해 봐요. 인터넷이 없어도 소리를 들을 수 있어요.</div>
+<div class="dlg-tabs" id="dlgTabs"></div>
+<div class="dlg-opts">
+<label class="dlg-opt"><input type="checkbox" id="dlgPracticeChk"> <span>🙈 연습 모드 (내 말은 가리고, 한국어만 보고 말해보기)</span></label>
+<label class="dlg-opt"><input type="checkbox" id="dlgShowKoChk"> <span>🇰🇷 한국어 뜻 보기 (끄면 상대 말의 뜻을 가려요)</span></label>
+</div>
+<div class="dlg-modes">
+<button type="button" class="dlg-mode act" id="dlgModeAll">📖 대화 전체 보기</button>
+<button type="button" class="dlg-mode" id="dlgModeStep">🎯 실전 모드 (한 단계씩)</button>
+</div>
+<div class="dlg-stage-name" id="dlgStageName"></div>
+<div id="dlgBody"></div>
+<div class="row"><button type="button" class="dlg-donebtn" id="dlgDoneBtn">✅ 이 단계 연습 완료</button></div>
+<div class="dlg-meta" id="dlgMeta"></div>
+</div>
+
 <div class="card">
 <h2>자주 쓰는 상황 (눌러서 바로 듣기)</h2>
 <div class="tabs" id="tabs"></div>
@@ -182,7 +252,7 @@ function enterApp(name){
   const b = document.createElement('button'); b.className='logout'; b.textContent='나가기';
   b.onclick = () => { localStorage.removeItem('authUser'); location.reload(); };
   w.append(b);
-  if (window.__ready){ renderFavs(); renderHist(); refreshFavBtn(); }
+  if (window.__ready){ renderFavs(); renderHist(); refreshFavBtn(); renderDialogue(); }
 }
 (function(){
   const $l = id => document.getElementById(id);
@@ -820,7 +890,295 @@ $('showBtn').onclick = () => { if(current){ $('bigText').textContent=current.en;
 $('big').onclick = () => $('big').style.display='none';
 $('clearHist').onclick = () => { save('hist',[]); renderHist(); };
 
+// ---------- 상황별 대화 연습 (4단계 롤플레이) ----------
+// 아침 8시 전화 연습과 같은 짧고 쉬운 문장으로 입국심사·숙소 체크인·택시·마트 대화를 연습합니다.
+// 인터넷이 없어도 speak()의 기기 음성 대체(speakFallback)로 들을 수 있어요.
+const DLG = [
+{
+  id:'1', name:'1. 입국심사', place:'1단계 · 입국심사 (Immigration)', who:'직원',
+  turns:[
+    {who:'staff', en:'May I see your passport?', ko:'여권 좀 볼 수 있을까요?'},
+    {who:'me', en:'Here you are.', ko:'여기 있습니다.'},
+    {who:'staff', en:'What is the purpose of your visit?', ko:'방문 목적이 무엇인가요?'},
+    {who:'me', en:'Tourism.', ko:'관광입니다.'},
+    {who:'staff', en:'How long will you stay?', ko:'얼마나 머무실 예정인가요?'},
+    {who:'me', en:'For one week.', ko:'일주일 동안요.'},
+    {who:'staff', en:'Where will you stay?', ko:'어디에 묵으실 건가요?'},
+    {who:'me', en:'At a hotel in Sydney.', ko:'시드니의 호텔에서 묵을 거예요.'},
+    {who:'staff', en:'Is this your first visit to Sydney?', ko:'시드니는 처음이신가요?'},
+    {who:'me', en:'Yes, it is.', ko:'네, 처음입니다.'},
+    {who:'staff', en:'Do you have anything to declare?', ko:'신고할 물건이 있나요?'},
+    {who:'me', en:'No, nothing.', ko:'아니요, 없습니다.'}
+  ]
+},
+{
+  id:'2', name:'2. 숙소 체크인', place:'2단계 · 숙소 체크인 (Check-in)', who:'직원',
+  turns:[
+    {who:'me', en:'Check-in, please.', ko:'체크인 부탁합니다.', note:'먼저 말하기'},
+    {who:'staff', en:'May I see your passport?', ko:'여권 좀 볼 수 있을까요?'},
+    {who:'me', en:'Here you are.', ko:'여기 있습니다.'},
+    {who:'staff', en:'How many nights?', ko:'며칠 묵으시나요?'},
+    {who:'me', en:'For one week.', ko:'일주일 동안요.'},
+    {who:'staff', en:'Here is your room key.', ko:'방 열쇠 여기 있습니다.'},
+    {who:'me', en:'Thank you.', ko:'감사합니다.'},
+    {who:'me', en:'What is the Wi-Fi password?', ko:'와이파이 비밀번호가 뭐예요?', note:'질문하기'},
+    {who:'me', en:'Can I leave my bags here?', ko:'여기에 짐을 맡길 수 있나요?', note:'질문하기'}
+  ]
+},
+{
+  id:'3', name:'3. 택시', place:'3단계 · 택시 (Taxi)', who:'기사',
+  turns:[
+    {who:'staff', en:'Where to?', ko:'어디로 가실까요?'},
+    {who:'me', en:'To my hotel, please.', ko:'제 호텔로 가주세요.'},
+    {who:'staff', en:'Cash or card?', ko:'현금인가요, 카드인가요?'},
+    {who:'me', en:'Card, please.', ko:'카드로 할게요.'},
+    {who:'me', en:'Please stop here.', ko:'여기서 세워 주세요.', note:'도착했을 때'},
+    {who:'staff', en:'Here we are.', ko:'다 왔습니다.'},
+    {who:'me', en:'Thank you. Receipt, please.', ko:'감사합니다. 영수증 주세요.'}
+  ]
+},
+{
+  id:'4', name:'4. 마트', place:'4단계 · 마트/슈퍼 (Supermarket)', who:'직원',
+  turns:[
+    {who:'me', en:'Excuse me, where is the water?', ko:'실례지만, 물이 어디 있나요?', note:'물건 찾기', hint:'water 대신 milk(우유) · bread(빵) · fruit(과일)로 바꿔 말해 보세요.'},
+    {who:'me', en:'How much is this?', ko:'이거 얼마예요?', note:'가격 묻기'},
+    {who:'staff', en:'Do you need a bag?', ko:'봉투 필요하세요?'},
+    {who:'me', en:'Yes, please. / No, thank you.', ko:'네, 주세요. / 아니요, 괜찮아요.', alts:['Yes, please.','No, thank you.']},
+    {who:'staff', en:'Cash or card?', ko:'현금인가요, 카드인가요?'},
+    {who:'me', en:'Card, please.', ko:'카드로 할게요.'},
+    {who:'staff', en:'Would you like a receipt?', ko:'영수증 드릴까요?'},
+    {who:'me', en:'Yes, please. / No, thanks.', ko:'네, 주세요. / 아니요, 괜찮아요.', alts:['Yes, please.','No, thanks.']}
+  ]
+}
+];
+
+let dlgStage = 0, dlgView = 'all', dlgStep = 0;
+let dlgRevealed = new Set(), dlgPeek = new Set();
+let dlgPractice = localStorage.getItem('dlgPractice') !== '0';
+let dlgShowKo = localStorage.getItem('dlgShowKo') !== '0';
+const dlgDoneList = () => { const v = load('dlgDone'); return Array.isArray(v) ? v : []; };
+const isDlgDone = id => dlgDoneList().includes(id);
+const dlgKey = i => dlgStage + ':' + i;
+function setDlgMeta(msg){ $('dlgMeta').textContent = msg || ''; }
+function dlgPlay(text, slow){ unlockAudio(); speak(text, !!slow, true); }
+
+function renderDlgTabs(){
+  const box = $('dlgTabs'); box.innerHTML = '';
+  DLG.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dlg-tab' + (i === dlgStage ? ' act' : '') + (isDlgDone(s.id) ? ' done' : '');
+    const nm = document.createElement('span'); nm.textContent = s.name;
+    const bg = document.createElement('span'); bg.className = 'bg'; bg.textContent = '✓ 연습 완료';
+    b.append(nm, bg);
+    b.onclick = () => { if (i === dlgStage) return; dlgStage = i; dlgResetStage(); };
+    box.append(b);
+  });
+}
+function renderDlgModes(){
+  $('dlgModeAll').classList.toggle('act', dlgView === 'all');
+  $('dlgModeStep').classList.toggle('act', dlgView === 'step');
+}
+function renderDlgDoneBtn(){
+  const done = isDlgDone(DLG[dlgStage].id);
+  const b = $('dlgDoneBtn');
+  b.classList.toggle('done', done);
+  b.textContent = done ? '✓ 이 단계 연습 완료됨 (누르면 취소)' : '✅ 이 단계 연습 완료';
+}
+function dlgKoBlock(t, key, redraw){
+  const wrap = document.createElement('div');
+  if (dlgShowKo || dlgPeek.has(key)){
+    const ko = document.createElement('div'); ko.className = 'dlg-ko'; ko.textContent = t.ko;
+    wrap.append(ko);
+    if (!dlgShowKo){
+      const hide = document.createElement('button'); hide.type = 'button'; hide.className = 'dlg-link'; hide.textContent = '🇰🇷 뜻 숨기기';
+      hide.onclick = () => { dlgPeek.delete(key); redraw(); };
+      wrap.append(hide);
+    }
+  } else {
+    const peek = document.createElement('button'); peek.type = 'button'; peek.className = 'dlg-link'; peek.textContent = '🇰🇷 뜻 보기';
+    peek.onclick = () => { dlgPeek.add(key); redraw(); };
+    wrap.append(peek);
+  }
+  return wrap;
+}
+function appendDlgEnglish(el, t){
+  if (t.alts){
+    const box = document.createElement('div'); box.className = 'dlg-en-alts';
+    t.alts.forEach(a => {
+      const row = document.createElement('div'); row.className = 'dlg-altrow';
+      const sp = document.createElement('span'); sp.className = 'dlg-alttext'; sp.textContent = a;
+      const p = document.createElement('button'); p.type = 'button'; p.className = 'dlg-b'; p.textContent = '🔊';
+      p.setAttribute('aria-label', a + ' 듣기');
+      p.onclick = () => dlgPlay(a, false);
+      const sl = document.createElement('button'); sl.type = 'button'; sl.className = 'dlg-b slow'; sl.textContent = '🐢';
+      sl.setAttribute('aria-label', a + ' 천천히 듣기');
+      sl.onclick = () => dlgPlay(a, true);
+      row.append(sp, p, sl); box.append(row);
+    });
+    el.append(box);
+  } else {
+    const en = document.createElement('div'); en.className = 'dlg-en'; en.textContent = t.en;
+    el.append(en);
+  }
+}
+function appendDlgListen(el, t){
+  const row = document.createElement('div'); row.className = 'dlg-btns';
+  const p = document.createElement('button'); p.type = 'button'; p.className = 'dlg-b'; p.textContent = '🔊 듣기';
+  p.onclick = () => dlgPlay(t.en, false);
+  const sl = document.createElement('button'); sl.type = 'button'; sl.className = 'dlg-b slow'; sl.textContent = '🐢 천천히';
+  sl.onclick = () => dlgPlay(t.en, true);
+  row.append(p, sl); el.append(row);
+}
+function dlgShowBtn(t){
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'dlg-b show'; b.textContent = '📱 직원에게 보여주기';
+  b.onclick = () => { $('bigText').textContent = t.en; $('big').style.display = 'flex'; };
+  return b;
+}
+function dlgTurnEl(t, i, big){
+  const s = DLG[dlgStage];
+  const mine = t.who === 'me';
+  const key = dlgKey(i);
+  const revealed = dlgRevealed.has(key);
+  const el = document.createElement('div');
+  el.className = 'dlg-turn ' + (mine ? 'me' : 'staff') + (big ? ' step' : '');
+  const redraw = () => { const n = dlgTurnEl(t, i, big); el.replaceWith(n); };
+
+  const head = document.createElement('div'); head.className = 'dlg-head';
+  const badge = document.createElement('span'); badge.className = 'dlg-badge' + (mine ? ' me' : '');
+  badge.textContent = mine ? '나' : s.who;
+  head.append(badge);
+  if (t.note){ const n = document.createElement('span'); n.className = 'dlg-note'; n.textContent = t.note; head.append(n); }
+  el.append(head);
+
+  if (mine && dlgPractice && !revealed){
+    // 연습 모드: 한국어만 보고 내가 직접 말해 본 뒤 정답 보기
+    const cue = document.createElement('div'); cue.className = 'dlg-ko cue'; cue.textContent = t.ko; el.append(cue);
+    if (t.hint){ const h = document.createElement('div'); h.className = 'dlg-hint'; h.textContent = '💡 ' + t.hint; el.append(h); }
+    const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'dlg-reveal'; rb.textContent = '👀 정답 보기';
+    rb.onclick = () => { dlgRevealed.add(key); redraw(); dlgPlay(t.alts ? t.alts[0] : t.en, false); };
+    el.append(rb);
+    return el;
+  }
+
+  if (!mine){
+    appendDlgEnglish(el, t);
+    appendDlgListen(el, t);
+    el.append(dlgKoBlock(t, key, redraw));
+    return el;
+  }
+
+  if (dlgPractice && revealed){
+    const cue = document.createElement('div'); cue.className = 'dlg-ko cue'; cue.textContent = t.ko; el.append(cue);
+    if (t.hint){ const h = document.createElement('div'); h.className = 'dlg-hint'; h.textContent = '💡 ' + t.hint; el.append(h); }
+  }
+  appendDlgEnglish(el, t);
+  if (!t.alts) appendDlgListen(el, t);
+  const row = document.createElement('div'); row.className = 'dlg-btns';
+  row.append(dlgShowBtn(t));
+  if (dlgPractice){
+    const rb2 = document.createElement('button'); rb2.type = 'button'; rb2.className = 'dlg-b show'; rb2.textContent = '🙈 다시 가리기';
+    rb2.onclick = () => { dlgRevealed.delete(key); redraw(); };
+    row.append(rb2);
+  }
+  el.append(row);
+  if (!(dlgPractice && revealed)) el.append(dlgKoBlock(t, key, redraw));
+  return el;
+}
+function renderDlgBody(){
+  const s = DLG[dlgStage];
+  const body = $('dlgBody'); body.innerHTML = '';
+  $('dlgStageName').textContent = s.place + ' · ' + s.turns.length + '개 대화' + (isDlgDone(s.id) ? ' · ✓ 연습 완료' : '');
+  renderDlgModes();
+  renderDlgDoneBtn();
+  if (dlgView === 'all'){
+    s.turns.forEach((t, i) => body.append(dlgTurnEl(t, i, false)));
+    return;
+  }
+  const cur = s.turns[dlgStep];
+  const count = document.createElement('div'); count.className = 'dlg-count';
+  count.textContent = (dlgStep + 1) + ' / ' + s.turns.length + ' · ' + (cur.who === 'me' ? '내 차례' : s.who + ' 차례');
+  body.append(count);
+  body.append(dlgTurnEl(cur, dlgStep, true));
+  const nav = document.createElement('div'); nav.className = 'row dlg-navrow';
+  const prev = document.createElement('button'); prev.type = 'button'; prev.className = 'dlg-nav'; prev.textContent = '◀ 이전';
+  prev.disabled = dlgStep === 0;
+  prev.onclick = () => dlgMove(dlgStep - 1);
+  nav.append(prev);
+  if (dlgStep < s.turns.length - 1){
+    const next = document.createElement('button'); next.type = 'button'; next.className = 'dlg-nav go'; next.textContent = '다음 ▶';
+    next.onclick = () => dlgMove(dlgStep + 1);
+    nav.append(next);
+  } else {
+    const again = document.createElement('button'); again.type = 'button'; again.className = 'dlg-nav go'; again.textContent = '🔄 처음부터';
+    again.onclick = () => { dlgRevealed = new Set(); dlgPeek = new Set(); dlgMove(0); };
+    nav.append(again);
+  }
+  body.append(nav);
+}
+function dlgAutoPlay(){
+  const s = DLG[dlgStage];
+  const t = s.turns[dlgStep];
+  if (t && t.who !== 'me') dlgPlay(t.en, false);
+}
+function dlgMove(to){
+  const s = DLG[dlgStage];
+  if (to < 0 || to >= s.turns.length) return;
+  dlgStep = to;
+  renderDlgBody();
+  if (dlgView === 'step'){
+    dlgAutoPlay();
+    try { $('dlgBody').scrollIntoView({behavior:'smooth', block:'nearest'}); } catch(e){}
+  }
+}
+function dlgResetStage(){
+  dlgStep = 0; dlgRevealed = new Set(); dlgPeek = new Set();
+  setDlgMeta('');
+  renderDlgTabs(); renderDlgBody();
+  if (dlgView === 'step') dlgAutoPlay();
+}
+function renderDialogue(){
+  dlgView = 'all'; dlgStep = 0; dlgRevealed = new Set(); dlgPeek = new Set();
+  $('dlgPracticeChk').checked = dlgPractice;
+  $('dlgShowKoChk').checked = dlgShowKo;
+  setDlgMeta('');
+  renderDlgTabs(); renderDlgBody();
+}
+$('dlgPracticeChk').onchange = () => {
+  dlgPractice = $('dlgPracticeChk').checked;
+  localStorage.setItem('dlgPractice', dlgPractice ? '1' : '0');
+  dlgRevealed = new Set(); dlgPeek = new Set();
+  renderDlgBody();
+};
+$('dlgShowKoChk').onchange = () => {
+  dlgShowKo = $('dlgShowKoChk').checked;
+  localStorage.setItem('dlgShowKo', dlgShowKo ? '1' : '0');
+  dlgPeek = new Set();
+  renderDlgBody();
+};
+$('dlgModeAll').onclick = () => { if (dlgView === 'all') return; dlgView = 'all'; renderDlgBody(); };
+$('dlgModeStep').onclick = () => {
+  if (dlgView === 'step') return;
+  dlgView = 'step'; dlgStep = 0; dlgRevealed = new Set(); dlgPeek = new Set(); setDlgMeta('');
+  renderDlgBody();
+  dlgAutoPlay();
+};
+$('dlgDoneBtn').onclick = () => {
+  const id = DLG[dlgStage].id;
+  let list = dlgDoneList().slice();
+  const was = list.includes(id);
+  if (was) list = list.filter(x => x !== id); else list.push(id);
+  save('dlgDone', list);
+  renderDlgTabs(); renderDlgBody();
+  const all = DLG.every(s => list.includes(s.id));
+  if (was) setDlgMeta('');
+  else if (all) setDlgMeta('🏆 4단계를 모두 완료했어요! 정말 잘하셨어요.');
+  else setDlgMeta('🎉 ' + DLG[dlgStage].name + ' 완료! (' + list.length + ' / 4 단계) 다음 단계에 도전해 보세요.');
+};
+$('dlgJump').onclick = () => { $('dlgCard').scrollIntoView({behavior:'smooth', block:'start'}); };
+
 renderTabs(); renderPresets(); renderFavs(); renderHist();
+renderDialogue();
 window.__ready = true;
 
 // ---------- 오프라인 모드 (Service Worker) ----------
