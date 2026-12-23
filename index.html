@@ -44,6 +44,24 @@ h2{font-size:16px;margin:0 0 10px}
 .ph .e{display:block;font-size:13px;color:#5a7690;margin-top:2px}
 .ph .play{font-size:22px}
 .star{background:none;font-size:24px;padding:4px 8px;color:#e0a800}
+/* 지금 틀고 있는(누른) 문장 강조 */
+.ph.playing{background:#e4f6f1;border-radius:12px;box-shadow:inset 4px 0 0 #14a37f}
+.ph.playing .k{color:#0b6f5e}
+/* 화면 아래 고정 미니 재생 바 */
+#mini{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;max-width:640px;margin:0 auto;background:#fff;border-top:3px solid #14a37f;border-radius:18px 18px 0 0;box-shadow:0 -6px 22px rgba(11,61,98,.25);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+#mini.show{display:block}
+.mini-top{display:flex;align-items:flex-start;gap:8px}
+.mini-txt{flex:1;min-width:0}
+#miniEn{font-size:23px;font-weight:bold;line-height:1.25;color:#0b3d62;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+#miniKo{font-size:15px;color:#557189;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#miniClose{flex:none;width:46px;height:46px;padding:0;border-radius:50%;background:#e3edf7;color:#0b3d62;font-size:20px;line-height:1}
+.mini-btns{display:flex;gap:6px;margin-top:8px}
+.mini-b{flex:1;min-width:0;min-height:58px;padding:6px 2px;border-radius:13px;background:#e3edf7;color:#0b3d62;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.15}
+.mini-b .ico{font-size:22px}
+#miniPlay{background:#14a37f;color:#fff}
+#miniSlow{background:#6c8cae;color:#fff}
+#miniBig{background:#0b6fb8;color:#fff}
+#miniFav.on{background:#e0a800;color:#fff}
 /* 마이크 상태 표시 */
 .stat{display:none;margin-top:8px;padding:8px 10px;border-radius:10px;background:#eef6ff;color:#0b3d62;font-size:14px;text-align:center}
 .stat.err{background:#fde8e8;color:#9b1c1c}
@@ -231,6 +249,19 @@ h2{font-size:16px;margin:0 0 10px}
 
 </main>
 
+<div id="mini" role="region" aria-label="지금 듣는 문장">
+<div class="mini-top">
+<div class="mini-txt"><div id="miniEn"></div><div id="miniKo"></div></div>
+<button type="button" id="miniClose" aria-label="미니 바 닫기">✕</button>
+</div>
+<div class="mini-btns">
+<button type="button" class="mini-b" id="miniPlay" aria-label="다시 듣기"><span class="ico">🔊</span><span>다시 듣기</span></button>
+<button type="button" class="mini-b" id="miniSlow" aria-label="천천히 듣기"><span class="ico">🐢</span><span>천천히</span></button>
+<button type="button" class="mini-b" id="miniBig" aria-label="크게 보기"><span class="ico">📺</span><span>크게 보기</span></button>
+<button type="button" class="mini-b" id="miniFav" aria-label="즐겨찾기 저장"><span class="ico">⭐</span><span>저장</span></button>
+</div>
+</div>
+
 </div><!-- /app -->
 <div id="big"><div id="bigText"></div><small>화면을 누르면 닫혀요</small></div>
 
@@ -385,6 +416,7 @@ const $ = id => document.getElementById(id);
 const load = k => { try { return JSON.parse(localStorage.getItem(NS+k)) || []; } catch(e){ return []; } };
 const save = (k,v) => localStorage.setItem(NS+k, JSON.stringify(v));
 let current = null; // {ko,en}
+let miniItem = null; // 미니 바에 띄운 문장 {ko,en}
 
 // ---------- 음성 출력 ----------
 let voices = [];
@@ -537,23 +569,76 @@ function isFav(en){ return load('favs').some(x=>x.en===en); }
 function toggleFav(item){
   let f = load('favs');
   if (f.some(x=>x.en===item.en)) f = f.filter(x=>x.en!==item.en); else f.unshift(item);
-  save('favs', f); renderFavs(); refreshFavBtn(); renderHist();
+  save('favs', f); renderFavs(); refreshFavBtn(); renderHist(); syncStars(); refreshMini();
 }
 function refreshFavBtn(){ $('favBtn').textContent = current && isFav(current.en) ? '★ 저장됨' : '⭐ 저장'; }
+// 리스트(상황·즐겨찾기·기록)의 별 표시를 즐겨찾기 상태와 맞춤 (목록을 다시 그리지 않아 스크롤·강조가 유지됨)
+function syncStars(){
+  document.querySelectorAll('.ph').forEach(d => {
+    const s = d.querySelector('.star');
+    if (s && d.dataset.en !== undefined) s.textContent = isFav(d.dataset.en) ? '★' : '☆';
+  });
+}
+// 방금 누른 문장 강조 (다른 줄을 누르면 그 줄로 옮겨감)
+function syncPlaying(){
+  document.querySelectorAll('.ph').forEach(d => {
+    d.classList.toggle('playing', !!(miniItem && d.dataset.en===miniItem.en && d.dataset.ko===miniItem.ko));
+  });
+}
+// 화면 아래 미니 바: 보일 때 맨 아래 문장이 가리지 않도록 본문 아래 여백 확보
+function fitMiniSpace(){
+  const m = $('mini');
+  const main = document.querySelector('main');
+  if (!m || !main) return;
+  main.style.paddingBottom = m.classList.contains('show') ? (m.offsetHeight + 22) + 'px' : '';
+}
+function refreshMini(){
+  if (!miniItem) return;
+  const f = isFav(miniItem.en);
+  const b = $('miniFav');
+  b.classList.toggle('on', f);
+  b.setAttribute('aria-label', f ? '즐겨찾기 해제' : '즐겨찾기 저장');
+  b.setAttribute('aria-pressed', f ? 'true' : 'false');
+  b.innerHTML = '<span class="ico">' + (f ? '★' : '⭐') + '</span><span>' + (f ? '저장됨' : '저장') + '</span>';
+}
+function openMini(){
+  if (!miniItem) return;
+  $('miniEn').textContent = miniItem.en;
+  $('miniKo').textContent = miniItem.ko;
+  refreshMini();
+  $('mini').classList.add('show');
+  fitMiniSpace();
+}
+function closeMini(){
+  $('mini').classList.remove('show');
+  miniItem = null;
+  syncPlaying();
+  fitMiniSpace();
+}
+// 리스트 문장 클릭: 맨 위 결과창으로 가지 않고(스크롤 그대로) 제자리에서 호주식 발음으로 재생 + 미니 바 표시
+function playRow(item, el){
+  miniItem = {ko:item.ko, en:item.en};
+  syncPlaying();
+  openMini();
+  if (el) el.classList.add('playing');
+  speak(item.en, false, true);
+}
 function rowHtml(item, withStar){
   const d = document.createElement('div'); d.className='ph';
+  d.dataset.en = item.en; d.dataset.ko = item.ko;
   const k = document.createElement('div'); k.className='k';
   k.innerHTML = '<span></span><span class="e"></span>';
   k.children[0].textContent = item.ko; k.children[1].textContent = item.en;
   const play = document.createElement('span'); play.className='play'; play.textContent='🔊';
   d.append(k, play);
-  d.onclick = () => { show(item.ko,item.en); speak(item.en,false,true); };
+  d.onclick = () => playRow(item, d);
   if (withStar){
     const s = document.createElement('button'); s.className='star';
     s.textContent = isFav(item.en)?'★':'☆';
     s.onclick = e => { e.stopPropagation(); toggleFav(item); };
     d.append(s);
   }
+  if (miniItem && miniItem.en===item.en && miniItem.ko===item.ko) d.classList.add('playing');
   return d;
 }
 function renderList(items, el, withStar, emptyMsg){
@@ -860,6 +945,14 @@ $('copyBtn').onclick = () => { if(current){ navigator.clipboard && navigator.cli
 $('showBtn').onclick = () => { if(current){ $('bigText').textContent=current.en; $('big').style.display='flex'; } };
 $('big').onclick = () => $('big').style.display='none';
 $('clearHist').onclick = () => { save('hist',[]); renderHist(); };
+
+// ---------- 미니 재생 바 버튼 ----------
+$('miniPlay').onclick = () => { if (miniItem) speak(miniItem.en, false, true); };
+$('miniSlow').onclick = () => { if (miniItem) speak(miniItem.en, true, true); };
+$('miniBig').onclick = () => { if (miniItem){ $('bigText').textContent = miniItem.en; $('big').style.display = 'flex'; } };
+$('miniFav').onclick = () => { if (miniItem) toggleFav(miniItem); };
+$('miniClose').onclick = closeMini;
+window.addEventListener('resize', fitMiniSpace);
 
 // ---------- 상황별 대화 연습 (4단계 롤플레이) ----------
 // 아침 8시 전화 연습과 같은 짧고 쉬운 문장으로 입국심사·숙소 체크인·택시·마트 대화를 연습합니다.
