@@ -434,7 +434,7 @@ player.preload = 'auto';
 let playToken = 0;
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
 function unlockAudio(){ try{ player.src = SILENT; player.play().catch(()=>{}); }catch(e){} }
-function ttsUrl(t){ return 'https://translate.google.com.au/translate_tts?ie=UTF-8&client=tw-ob&tl=en-AU&q='+encodeURIComponent(t); }
+function ttsUrl(t){ return 'https://translate.google.com.au/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q='+encodeURIComponent(t); }
 function chunks(text){
   const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
   const out=[]; let cur='';
